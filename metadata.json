@@ -1,0 +1,14 @@
+{
+  "name": "SUPER NEXA PRO",
+  "description": "The ultimate universal neural core architected by Deepak Patil. SUPER NEXA integrates elite chat, live voice/video, music generation, image art, and deep thinking into one sentient experience.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation",
+    "display-capture",
+    "clipboard-write"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

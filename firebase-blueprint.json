@@ -1,0 +1,141 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 320 },
+        "displayName": { "type": "string", "maxLength": 200 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "number" },
+        "isCreatorVerified": { "type": "boolean" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "A single chat session or thread",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "number" },
+        "lastUpdatedAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "createdAt", "lastUpdatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A single message within a chat session",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "chatId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": { "type": "string" },
+              "inlineData": {
+                "type": "object",
+                "properties": {
+                  "mimeType": { "type": "string" },
+                  "data": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": { "type": "string" },
+              "uri": { "type": "string" }
+            }
+          }
+        },
+        "timestamp": { "type": "number" },
+        "isGenerating": { "type": "boolean" }
+      },
+      "required": ["id", "chatId", "userId", "role", "parts", "timestamp"]
+    },
+    "Formula": {
+      "title": "Formula",
+      "description": "Saved mathematical, scientific, coding, or spreadsheet formula with its written definition",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "formula": { "type": "string", "maxLength": 4000 },
+        "definition": { "type": "string", "maxLength": 8000 },
+        "variables": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 300 }
+        },
+        "category": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "uid", "title", "formula", "definition", "category", "createdAt", "updatedAt"]
+    },
+    "Strategy": {
+      "title": "Strategy",
+      "description": "Multi-step life strategies, roadmaps, timetables, and habit plans",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["roadmap", "timetable", "habit_tracker", "goal_map"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "maxLength": 128 },
+              "label": { "type": "string", "maxLength": 500 },
+              "done": { "type": "boolean" }
+            }
+          }
+        },
+        "progress": { "type": "number" },
+        "targetDate": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "uid", "type", "title", "description", "steps", "progress", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/users/{userId}/formulas/{formulaId}": {
+      "schema": "Formula",
+      "description": "User's written formulas and definitions"
+    },
+    "/users/{userId}/strategies/{strategyId}": {
+      "schema": "Strategy",
+      "description": "User's active plans, roadmaps, and schedules"
+    },
+    "/users/{userId}/chats/{chatId}": {
+      "schema": "ChatSession",
+      "description": "Chat sessions for a user"
+    },
+    "/users/{userId}/chats/{chatId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Messages within a chat session"
+    }
+  }
+}

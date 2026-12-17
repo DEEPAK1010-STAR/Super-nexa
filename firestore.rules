@@ -1,0 +1,165 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "dp194267@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 320 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasRequiredFields(['uid', 'email', 'createdAt']) &&
+             hasOnlyAllowedFields(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'isCreatorVerified', 'role']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email) &&
+             data.createdAt is number &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 200)) &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000)) &&
+             (!('isCreatorVerified' in data) || data.isCreatorVerified is bool);
+    }
+
+    function isValidChat(data, userId) {
+      return hasRequiredFields(['id', 'userId', 'createdAt', 'lastUpdatedAt']) &&
+             hasOnlyAllowedFields(['id', 'userId', 'title', 'createdAt', 'lastUpdatedAt']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.userId == userId &&
+             data.createdAt is number &&
+             data.lastUpdatedAt is number &&
+             (!('title' in data) || (data.title is string && data.title.size() <= 200));
+    }
+
+    function isValidMessage(data, userId, chatId) {
+      return hasRequiredFields(['id', 'chatId', 'userId', 'role', 'parts', 'timestamp']) &&
+             hasOnlyAllowedFields(['id', 'chatId', 'userId', 'role', 'parts', 'timestamp', 'sources', 'isGenerating']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.userId == userId &&
+             data.chatId == chatId &&
+             data.role in ['user', 'assistant'] &&
+             data.parts is list && data.parts.size() <= 50 &&
+             data.timestamp is number &&
+             (!('sources' in data) || (data.sources is list && data.sources.size() <= 50)) &&
+             (!('isGenerating' in data) || data.isGenerating is bool);
+    }
+
+    function isValidFormula(data, userId) {
+      return hasRequiredFields(['id', 'uid', 'title', 'formula', 'definition', 'category', 'createdAt', 'updatedAt']) &&
+             hasOnlyAllowedFields(['id', 'uid', 'title', 'formula', 'definition', 'variables', 'category', 'createdAt', 'updatedAt']) &&
+             data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+             data.uid == userId &&
+             data.uid == request.auth.uid &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.formula is string && data.formula.size() > 0 && data.formula.size() <= 4000 &&
+             data.definition is string && data.definition.size() <= 8000 &&
+             data.category is string && data.category.size() > 0 && data.category.size() <= 64 &&
+             data.createdAt is number &&
+             data.updatedAt is number &&
+             (!('variables' in data) || (data.variables is list && data.variables.size() <= 30));
+    }
+
+    function isValidStrategy(data, userId) {
+      return hasRequiredFields(['id', 'uid', 'type', 'title', 'description', 'steps', 'progress', 'createdAt', 'updatedAt']) &&
+             hasOnlyAllowedFields(['id', 'uid', 'type', 'title', 'description', 'steps', 'progress', 'targetDate', 'createdAt', 'updatedAt']) &&
+             data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+             data.uid == userId &&
+             data.uid == request.auth.uid &&
+             data.type in ['roadmap', 'timetable', 'habit_tracker', 'goal_map'] &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.description is string && data.description.size() <= 2000 &&
+             data.steps is list && data.steps.size() <= 50 &&
+             data.progress is number && data.progress >= 0 && data.progress <= 100 &&
+             data.createdAt is number &&
+             data.updatedAt is number &&
+             (!('targetDate' in data) || (data.targetDate is string && data.targetDate.size() <= 64));
+    }
+
+    // ===============================================================
+    // Match Rules
+    // ===============================================================
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection test collection
+    match /test/connection {
+      allow read: if true;
+    }
+
+    // Users collection
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUser(request.resource.data) && (!('role' in request.resource.data) || request.resource.data.role == 'user');
+      allow update: if (isOwner(userId) && isValidId(userId) && isValidUser(request.resource.data) && request.resource.data.role == resource.data.role) || isAdmin();
+
+      // Formulas subcollection
+      match /formulas/{formulaId} {
+        allow get: if isOwner(userId) && isValidId(formulaId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(formulaId) && isValidFormula(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidId(formulaId) && isValidFormula(request.resource.data, userId) && request.resource.data.createdAt == resource.data.createdAt && request.resource.data.uid == resource.data.uid;
+        allow delete: if isOwner(userId) && isValidId(formulaId);
+      }
+
+      // Strategies / Plans subcollection
+      match /strategies/{strategyId} {
+        allow get: if isOwner(userId) && isValidId(strategyId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(strategyId) && isValidStrategy(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidId(strategyId) && isValidStrategy(request.resource.data, userId) && request.resource.data.createdAt == resource.data.createdAt && request.resource.data.uid == resource.data.uid;
+        allow delete: if isOwner(userId) && isValidId(strategyId);
+      }
+
+      // Chats subcollection
+      match /chats/{chatId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidId(chatId) && isValidChat(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidId(chatId) && isValidChat(request.resource.data, userId);
+        allow delete: if (isOwner(userId) && isValidId(chatId)) || isAdmin();
+
+        // Messages subcollection
+        match /messages/{messageId} {
+          allow read: if isOwner(userId) || isAdmin();
+          allow create: if isOwner(userId) && isValidId(messageId) && isValidMessage(request.resource.data, userId, chatId);
+          allow update: if isOwner(userId) && isValidId(messageId) && isValidMessage(request.resource.data, userId, chatId);
+          allow delete: if (isOwner(userId) && isValidId(messageId)) || isAdmin();
+        }
+      }
+    }
+  }
+}
